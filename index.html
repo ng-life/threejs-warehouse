@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>仓位设计器</title>
+  <link rel="icon" href="data:," />
+  <body>
+    <dialog>
+      <form>
+        <h3>生成货架阵列</h3>
+        <p>复制当前货架，在场景后方沿 X、Z 轴排列。</p>
+        <label
+          >行数<input
+            name="rows"
+            type="number"
+            min="1"
+            max="6"
+            value="2"
+            required /></label
+        ><label
+          >列数<input
+            name="cols"
+            type="number"
+            min="1"
+            max="6"
+            value="2"
+            required /></label
+        ><label
+          >通道宽度 (m)<input
+            name="gap"
+            type="number"
+            min="0.3"
+            max="30"
+            step="0.1"
+            value="2"
+            required
+        /></label>
+        <div class="row">
+          <button type="button" onclick="this.closest('dialog').close()">
+            取消</button
+          ><button class="primary">生成</button>
+        </div>
+      </form>
+    </dialog>
+    <header></header>
+    <aside id="manager" hidden></aside>
+    <input id="upload" type="file" accept=".json" hidden />
+    <aside>
+      <h3><i data-lucide="layers"></i>组件库</h3>
+      <section></section>
+      <h4>建筑与区域</h4>
+      <div id="draft"></div>
+      <h3><i data-lucide="list-tree"></i>场景列表</h3>
+      <article></article>
+    </aside>
+    <main>
+      <canvas></canvas>
+      <svg id="plan"></svg><svg id="measure"></svg>
+      <svg id="axes"></svg>
+      <div id="context" hidden></div>
+      <nav></nav>
+      <footer></footer>
+      <output></output>
+    </main>
+    <aside id="right"></aside>
+    <div id="exchange" style="display: contents"></div>
+    <dialog id="qrDialog">
+      <h3>货位二维码</h3>
+      <img alt="货位二维码" /><strong></strong>
+      <div class="row">
+        <a download>下载 PNG</a
+        ><button onclick="this.closest('dialog').close()">关闭</button>
+      </div>
+    </dialog>
+    <div id="operationsRoot" style="display:contents"></div>
+    <div id="twinRoot" style="display: contents"></div>
+    <dialog id="tagPanel">
+      <h3>电子标签</h3>
+      <canvas width="720" height="224"></canvas
+      ><label
+        >设备编号<input id="device" maxlength="32" placeholder="ESL-001"
+      /></label>
+      <p>使用字母、数字、短横线或下划线。亮灯仅在场景内模拟。</p>
+      <div class="row">
+        <button id="bind" class="primary">绑定</button
+        ><button id="light">亮灯定位</button><button id="unbind">解绑</button>
+      </div>
+      <div class="row">
+        <button id="bindRack">整架自动绑定</button
+        ><button id="dark">全仓熄灯</button>
+      </div>
+      <p role="alert"></p>
+      <button id="closeTag">关闭</button>
+    </dialog>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>
