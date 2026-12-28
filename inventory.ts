@@ -34,9 +34,14 @@ export function readLayout(text: string): Part[] {
   const devices = new Set<string>();
   check(Array.isArray(list) && list.length <= 500);
   for (const o of list) {
+    check(o.bundle === undefined || (str(o.bundle) && o.bundle.length > 0));
+    check(o.beam === undefined || (o.t === 2 && typeof o.beam === "boolean"));
     check(
       o.y === undefined ||
-        (!o.t && Number.isFinite(o.y) && o.y >= 0 && o.y <= 50),
+        ([0, 1, 2].includes(o.t) &&
+          Number.isFinite(o.y) &&
+          o.y >= 0 &&
+          o.y <= 50),
     );
     check(o.outline === undefined || (o.t === 11 && valid(o.outline)));
     check(

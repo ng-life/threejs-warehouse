@@ -21,6 +21,10 @@ export function collision(all: Part[], moving: Part[]) {
     all.some(
       (b) =>
         a !== b &&
+        (Math.min((a.y || 0) + a.h, (b.y || 0) + b.h) >
+          Math.max(a.y || 0, b.y || 0) + 1e-7 ||
+          ![1, 2].includes(a.t) ||
+          ![1, 2].includes(b.t)) &&
         a.t < 9 &&
         b.t < 9 &&
         !(a.t >= 6 && b.t >= 6) &&
@@ -41,13 +45,14 @@ export function array(
   cols: number,
   gap: number,
   all: Part[],
+  columnGap = gap,
 ) {
   const start = behind(all) + gap + radius(source, [0, 1]),
     result = [];
   for (let j = 0; j < rows; j++)
     for (let i = 0; i < cols; i++) {
       const o = structuredClone(source);
-      o.x = source.x + i * (2 * radius(o, [1, 0]) + gap);
+      o.x = source.x + i * (2 * radius(o, [1, 0]) + columnGap);
       o.z = start + j * (2 * radius(o, [0, 1]) + gap);
       result.push(o);
     }

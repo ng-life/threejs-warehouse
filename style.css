@@ -621,3 +621,21 @@ canvas.drawing {
     margin-left: 4px;
   }
 }
+.align9 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+.align9 button {
+  padding: 6px 2px;
+  font-size: 12px;
+}
+#rackLibrary,
+#assemble9 {
+  width: 360px;
+  max-height: 80vh;
+  overflow: auto;
+}
+#rackLibrary h4 {
+  overflow-wrap: anywhere;
+}

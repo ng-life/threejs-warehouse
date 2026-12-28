@@ -18,7 +18,7 @@ export function shape(o: Part, a: Point, b: Point) {
     o[k] = +o[k].toFixed(3);
   return o;
 }
-function bounds(o: Part) {
+export function bounds(o: Part) {
   const t = (o.angle * Math.PI) / 180,
     cos = Math.abs(Math.cos(t)),
     sin = Math.abs(Math.sin(t));
@@ -29,7 +29,7 @@ function bounds(o: Part) {
 export function dimensions(
   o: Part,
   others: Part[],
-  project: (x: number, z: number) => number[],
+  project: (x: number, z: number, y?: number) => number[],
 ) {
   const t = (o.angle * Math.PI) / 180;
   function corner(x: number, z: number) {
@@ -49,6 +49,13 @@ export function dimensions(
     line(corner(-w, d + 0.3), corner(w, d + 0.3), o.w) +
     line(corner(w + 0.3, -d), corner(w + 0.3, d), o.d);
   if (o.t >= 9) return result;
+  if (o.h) {
+    const x = o.x - Math.cos(t) * w + Math.sin(t) * d,
+      z = o.z + Math.sin(t) * w + Math.cos(t) * d;
+    const a = project(x, z, o.y || 0),
+      b = project(x, z, (o.y || 0) + o.h);
+    if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 42) result += line(a, b, o.h);
+  }
   const a = bounds(o);
   let best = Infinity,
     gap = "";

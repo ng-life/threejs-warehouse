@@ -1,3 +1,4 @@
+import { units, rotate, arrange, magnet, envelope, cleanRack } from "./editor";
 import { reserved } from "./jobs";
 import { Radio } from "lucide";
 import { paintTag } from "./tags";
@@ -14,7 +15,7 @@ import { shallowRef } from "vue";
 const overview = shallowRef({ all: [] });
 import { createApp } from "vue";
 import App from "./App.vue";
-import { ui, active, save, initialize } from "./workspace";
+import { uid, ui, active, save, initialize } from "./workspace";
 import { entries, details, status, readLayout } from "./inventory";
 let pending = false;
 let managing = false,
@@ -29,6 +30,13 @@ let group = [],
   snap = 0.1,
   view = "iso";
 function select(list) {
+  if (!managing && mode !== "cell") {
+    const ids = new Set(list.map((v) => v.bundle).filter(Boolean));
+    list = [
+      ...objects.filter((v) => ids.has(v.bundle) && !list.includes(v)),
+      ...list,
+    ];
+  }
   group = list;
   current = list.at(-1);
   picks = [];
@@ -37,7 +45,7 @@ function choose(o, multi) {
   select(
     multi
       ? group.includes(o)
-        ? group.filter((v) => v !== o)
+        ? group.filter((v) => v !== o && (!o.bundle || v.bundle !== o.bundle))
         : [...group, o]
       : [o],
   );
@@ -138,6 +146,7 @@ function btn(key, img, title = "", cls = "", disabled = false) {
   );
 }
 function make(t, id, z = 0) {
+  if (t === 12) return { ...make(2, id, z), beam: true, d: 0.12, h: 0.15 };
   const [w, h, d] = dims[t];
   return {
     id,
@@ -165,17 +174,47 @@ let objects = initialize([make(0, 1, 4.4), make(0, 2), make(0, 3, -4.4)]),
 select(objects.filter((v) => !v.hidden).slice(0, 1));
 $("section").innerHTML = names
   .slice(0, 6)
+  .concat("横梁")
   .map(
-    (n, t) =>
+    (n, i) =>
       '<button draggable="true" data-key="add' +
-      t +
+      (i === 6 ? 12 : i) +
       '"><img draggable="false" src="' +
-      S.preview(make(t, 0)) +
+      S.preview(make(i === 6 ? 12 : i, 0)) +
       '">' +
       n +
       "</button>",
   )
   .join("");
+$("section").innerHTML += btn("templates", "grid-2x2", "模板库");
+const libraryKey = "warehouse.rackTemplates.v9";
+function templates() {
+  return JSON.parse(localStorage.getItem(libraryKey) || "[]");
+}
+function showLibrary() {
+  const d = $("#rackLibrary");
+  d.querySelector("div").innerHTML =
+    templates()
+      .map(
+        ({ title, rack }, i) =>
+          "<h4>" +
+          esc(title) +
+          "</h4><p>" +
+          rack.r +
+          " 层 × " +
+          rack.c +
+          " 列 · " +
+          rack.cells.length +
+          " 个货位</p><p>" +
+          [rack.w, rack.d, rack.h].join(" × ") +
+          ' m</p><div class="row">' +
+          btn("reuse" + i, "", "添加到场景", "primary") +
+          btn("forget" + i, "", "删除", "danger") +
+          "</div>",
+      )
+      .join("") || "<p>选择单个货架，在属性面板中保存模板。</p>";
+  if (!d.open) d.showModal();
+}
 let movements = structuredClone(active().movements || []);
 const snapshot = () => JSON.stringify([objects, current?.id, movements]);
 function record(s = snapshot()) {
@@ -281,7 +320,7 @@ function draw() {
           "</option>",
       )
       .join("") +
-    '</select><select id="snap" title="移动吸附间距">' +
+    '</select><select id="snap" title="网格与智能吸附，按 Alt 暂停智能吸附">' +
     [0, 0.1, 0.25, 0.5, 1]
       .map(
         (v) =>
@@ -329,7 +368,12 @@ function draw() {
                 o.t ? "box" : "grid-2x2",
                 esc(o.name) +
                   "<small>" +
-                  (o.t ? names[o.t] : o.cells.length + " 货位") +
+                  (o.bundle ? "组合 · " : "") +
+                  (o.beam
+                    ? "横梁"
+                    : o.t
+                      ? names[o.t]
+                      : o.cells.length + " 货位") +
                   "</small>",
                 group.includes(o) ? "on" : "",
               ) +
@@ -379,7 +423,7 @@ function draw() {
       '"></label>';
     html +=
       '<div class="on" style="padding:10px;border-radius:6px;overflow-wrap:anywhere">' +
-      names[o.t] +
+      (o.beam ? "横梁" : names[o.t]) +
       "　" +
       esc(o.name) +
       "</div>" +
@@ -396,6 +440,7 @@ function draw() {
         '</small><label>标高 Y<input type="number" min="0" max="50" step="any" data-field="y" value="' +
         (o.y || 0) +
         '"></label></div>';
+    if ([1, 2].includes(o.t)) html += field("y", "标高 Y (m)", 0, 50);
     if (o.t === 11)
       html +=
         "<p>库区编号 " +
@@ -468,14 +513,33 @@ function draw() {
   if (o)
     html =
       "<fieldset " + (o.locked ? "disabled" : "") + ">" + html + "</fieldset>";
-  if (o && !o.t) html += btn("array", "grid-2x2", "生成货架阵列", "wide");
-  if (group.length > 1)
+  if (o && !o.t)
+    html +=
+      btn("array", "grid-2x2", "生成货架阵列", "wide") +
+      btn("storeRack", "save", "保存为货架模板", "wide");
+  if (group.length > 1) {
+    const n = units(group).length;
     html =
       "<h3>已选 " +
       group.length +
-      " 个组件</h3><p>拖动任意选中组件可整体移动。按住 Ctrl 点击可增减选择。</p>" +
-      btn("row", "", "中心线对齐", "wide") +
-      btn("space", "", "水平等间距", "wide", group.length < 3);
+      ' 个组件</h3><p>Ctrl 点击增减选择 · 拖动整体移动</p><div class="row">' +
+      btn("bundle", "", "组合", "primary", n < 2) +
+      btn("unbundle", "", "解组", "", !group.some((v) => v.bundle)) +
+      "</div>";
+    if (canBuild()) html += btn("assemble", "", "组装为货架", "wide");
+    if (n > 1)
+      html +=
+        '<h4>对齐与分布</h4><p>以最后选中的组件或组合为基准</p><div class="align9">' +
+        ["左对齐", "X 居中", "右对齐", "后对齐", "Z 居中", "前对齐"]
+          .map((label, i) =>
+            btn("align" + (i < 3 ? "x" : "z") + ((i % 3) - 1), "", label),
+          )
+          .join("") +
+        "</div>" +
+        btn("alignxgap", "", "水平等净距", "wide", n < 3) +
+        btn("alignzgap", "", "纵向等净距", "wide", n < 3);
+    else html += "<p>已组合 · R 整组旋转，解组后可编辑单件。</p>";
+  }
   $("#right").innerHTML = html;
   if (managing) manager();
   createIcons({
@@ -554,8 +618,14 @@ function commit(before, changed) {
   draw();
   return true;
 }
-function insert(list, reframe = true) {
-  const before = snapshot();
+function insert(list, reframe = true, before = snapshot()) {
+  if (objects.length + list.length > 500) return tip("场景最多 500 个组件");
+  for (const members of units(list)) {
+    const id = uid();
+    for (const v of members)
+      if (members.length > 1) v.bundle = id;
+      else delete v.bundle;
+  }
   let id = Math.max(3, ...objects.map((a) => a.id));
   for (const o of list) {
     o.cells.forEach((c) => {
@@ -579,6 +649,14 @@ function add(o, p) {
   o.x = p ? snapTo(p.x) : 0;
   o.z = p ? snapTo(p.z) : behind(objects) + 1 + o.d / 2;
   insert([o]);
+}
+function canBuild() {
+  return (
+    group.every((v) => [1, 2].includes(v.t)) &&
+    group.some((v) => v.t === 1) &&
+    group.some((v) => v.t === 2 && !v.beam) &&
+    group.some((v) => v.beam)
+  );
 }
 function action(k, multi = false) {
   if (k === "operations") return openOperations();
@@ -679,7 +757,7 @@ function action(k, multi = false) {
   }
   if (k === "help")
     return alert(
-      "T 切换俯视编辑，R 旋转，V 选择，Ctrl+D 复制，Ctrl+S 保存，Ctrl+Y 重做。右键打开组件菜单。Ctrl 点击可多选，框选以组件中心为准。按住左键移动，重叠会回退。点击或拖入组件添加到场景。选择模式下拖动组件，拖动空白处旋转视角，右键平移。货位模式下连续点击多选，点击右侧空位 ＋ 恢复。Delete 删除，Ctrl + Z 撤销。",
+      "T 切换俯视编辑，R 旋转，V 选择，Ctrl+D 复制，Ctrl+S 保存，Ctrl+Y 重做。右键打开组件菜单。Ctrl 点击可多选，框选以组件中心为准。组合 Ctrl+G，解组 Ctrl+Shift+G。Alt 拖动暂停智能吸附。按住左键移动，重叠会回退。点击或拖入组件添加到场景。选择模式下拖动组件，拖动空白处旋转视角，右键平移。货位模式下连续点击多选，点击右侧空位 ＋ 恢复。Delete 删除，Ctrl + Z 撤销。",
     );
   if (k === "fit") return fit();
   if (k === "plus" || k === "minus")
@@ -688,8 +766,12 @@ function action(k, multi = false) {
     const target = objects.find((v) => v.id === i),
       key = k.startsWith("lock") ? "locked" : "hidden";
     record();
-    target[key] = !target[key];
-    if (target.hidden) select(group.filter((v) => v !== target));
+    const members = objects.filter(
+      (v) => v === target || (target.bundle && v.bundle === target.bundle),
+    );
+    const flag = !target[key];
+    for (const v of members) v[key] = flag;
+    if (target.hidden) select(group.filter((v) => !members.includes(v)));
     draw();
     return;
   }
@@ -722,12 +804,57 @@ function action(k, multi = false) {
     if (align) fit();
     return;
   }
+  if (k === "templates") return showLibrary();
+  if (k === "storeRack") {
+    const title = prompt("模板名称（仅保存货架结构和朝向）", o.name)?.trim();
+    if (!title) return;
+    const list = templates();
+    if (title.length > 32 || list.some((t) => t.title === title))
+      return tip("名称重复或超过 32 字");
+    list.push({ title, rack: cleanRack(o) });
+    try {
+      localStorage.setItem(libraryKey, JSON.stringify(list));
+    } catch {
+      return tip("模板存储空间不足");
+    }
+    return showLibrary();
+  }
+  if (k.startsWith("reuse") || k.startsWith("forget")) {
+    const list = templates();
+    if (k.startsWith("forget")) {
+      if (confirm("删除此模板？")) {
+        list.splice(i, 1);
+        localStorage.setItem(libraryKey, JSON.stringify(list));
+        showLibrary();
+      }
+      return;
+    }
+    $("#rackLibrary").close();
+    return insert(array(list[i].rack, 1, 1, 1, objects));
+  }
+  if (k === "assemble" && canBuild()) {
+    if (group.some((v) => v.locked)) return tip("请先解锁组件");
+    const boards = group.filter((v) => v.t === 2 && !v.beam),
+      posts = group.filter((v) => v.t === 1),
+      beams = group.filter((v) => v.beam);
+    const form = $("#assemble9 form");
+    const values = {
+      r: Math.min(10, boards.length),
+      c: Math.min(10, Math.max(1, posts.length - 1)),
+      h: Math.max(...posts.map((v) => v.h)),
+      w: Math.max(...beams.map((v) => v.w), ...boards.map((v) => v.w)),
+      d: Math.max(...boards.map((v) => v.d)),
+    };
+    for (const key in values) form.elements[key].value = values[key];
+    return $("#assemble9").showModal();
+  }
   if (k === "array") return $("dialog").showModal();
   if (k.startsWith("add")) return add(make(i, 4));
   if (k === "grid") S.grid.visible = !S.grid.visible;
   else if (["select", "cell", "pan", "marquee"].includes(k)) {
     mode = k;
     if (mode === "cell") select(o ? [o] : []);
+    else select(group);
     picks = [];
   } else if (k.startsWith("obj")) {
     choose(
@@ -757,14 +884,21 @@ function action(k, multi = false) {
         structuredClone(group).map((v) => ({ ...v, z: v.z + offset })),
       );
     }
-    if (["turn", "row", "space"].includes(k)) {
-      if (k === "turn") group.forEach((v) => (v.angle = (v.angle + 90) % 360));
-      if (k === "row") group.forEach((v) => (v.z = o.z));
-      if (k === "space") {
-        const sorted = [...group].sort((a, b) => a.x - b.x),
-          step = (sorted.at(-1).x - sorted[0].x) / (sorted.length - 1);
-        sorted.forEach((v, j) => (v.x = sorted[0].x + j * step));
-      }
+    if ((k === "bundle" || k === "unbundle") && mode !== "cell") {
+      if (group.length < 2) return;
+      const id = uid();
+      for (const v of group)
+        if (k === "bundle") v.bundle = id;
+        else delete v.bundle;
+      record(before);
+      return draw();
+    }
+    if (k.startsWith("align")) {
+      if (!arrange(group, k.slice(5))) return tip("间距不足，请先拉开两端组件");
+      return commit(before, group);
+    }
+    if (k === "turn") {
+      rotate(group);
       return commit(before, group);
     }
     record(before);
@@ -870,6 +1004,7 @@ document.onkeydown = (e) => {
   if (e.ctrlKey || e.metaKey) {
     const op = {
       s: "save",
+      g: e.shiftKey ? "unbundle" : "bundle",
       d: "copy",
       z: e.shiftKey ? "redo" : "undo",
       y: "redo",
@@ -979,6 +1114,7 @@ canvas.addEventListener(
         p,
         o,
         before: snapshot(),
+        box: envelope(group),
         starts: group.map((v) => [v, v.x, v.z]),
       };
     }
@@ -1047,20 +1183,26 @@ canvas.onpointermove = (e) => {
   const q = S.point(e);
   if (!q) return;
   const [, x, z] = drag.starts.find(([v]) => v === drag.o);
-  const dx = snapTo(x + q.x - drag.p.x) - x,
+  let dx = snapTo(x + q.x - drag.p.x) - x,
     dz = snapTo(z + q.z - drag.p.z) - z;
+  let guides = "";
+  const others = objects.filter((o) => !group.includes(o));
+  if (snap && !e.altKey && drag.o.t < 9) {
+    const box = { ...drag.box, x: drag.box.x + dx, z: drag.box.z + dz };
+    guides = magnet(box, others, S.project);
+    dx = box.x - drag.box.x;
+    dz = box.z - drag.box.z;
+  }
   for (const [v, a, b] of drag.starts) {
-    v.x = +(a + dx).toFixed(4);
-    v.z = +(b + dz).toFixed(4);
+    v.x = +(a + dx).toFixed(9);
+    v.z = +(b + dz).toFixed(9);
     S.root.children
       .find((g) => g.userData.o === v)
       ?.position.set(v.x, v.y || 0, v.z);
   }
-  $("#measure").innerHTML = dimensions(
-    drag.o,
-    objects.filter((o) => !group.includes(o)),
-    S.project,
-  );
+  $("#measure").innerHTML =
+    guides +
+    dimensions(group.length > 1 ? envelope(group) : drag.o, others, S.project);
   canvas.classList.toggle("invalid", collision(objects, group));
   S.render();
 };
@@ -1101,8 +1243,21 @@ $("form").onsubmit = (e) => {
       +data.get("cols"),
       +data.get("gap"),
       objects,
+      +data.get("columnGap"),
     ),
   );
+};
+$("#assemble9 form").onsubmit = (e) => {
+  e.preventDefault();
+  const o = make(0, 4);
+  for (const [key, value] of new FormData(e.target)) o[key] = +value;
+  if (o.w / o.c < 0.2 || o.h / o.r < 0.2) return alert("每层和每列至少 0.2 m");
+  o.cells = Array.from({ length: o.r * o.c }, (_, i) => ({ i, n: 1 }));
+  const before = snapshot();
+  objects = objects.filter((v) => !group.includes(v));
+  o.z = behind(objects) + 1 + o.d / 2;
+  $("#assemble9").close();
+  insert([o], true, before);
 };
 
 $("section").ondragstart = (e) =>
@@ -1115,7 +1270,7 @@ canvas.ondrop = (e) => {
   if (managing) return;
   e.preventDefault();
   let t = e.dataTransfer.getData("component");
-  if (/^[0-5]$/.test(t)) {
+  if (/^([0-5]|12)$/.test(t)) {
     add(make(+t, 4), S.point(e));
   }
 };

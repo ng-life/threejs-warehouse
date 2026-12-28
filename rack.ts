@@ -28,7 +28,18 @@ export function rectangle(c: number, list: Bin[]) {
 export function resize(o: Part, key: "r" | "c", value: number) {
   const { r, c } = o;
   o[key] = value;
-  delete o[key === "c" ? "wParts" : "hParts"];
+  const size = key === "c" ? "w" : "h";
+  const prop = key === "c" ? "wParts" : "hParts";
+  if (o[prop]) {
+    const parts = o[prop]!;
+    const factor = o[size] / parts.reduce((a, b) => a + b, 0);
+    const values = Array.from(
+      { length: value },
+      (_, i) => (parts[i] ?? parts.at(-1)!) * factor,
+    );
+    o[prop] = values;
+    o[size] = +values.reduce((a, b) => a + b, 0).toFixed(4);
+  }
   o.cells = o.cells
     .filter((v) => v.i % c < o.c && Math.floor(v.i / c) < o.r)
     .map((v) => {

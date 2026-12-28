@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "node test.js && node management.test.js && node workspace.test.js && node stage5.test.js && node stage6.test.js && node stage7.test.js && node display.test.js && node stage8.test.js && node gateway.test.js",
+    "test": "node test.js && node management.test.js && node workspace.test.js && node stage5.test.js && node stage6.test.js && node stage7.test.js && node display.test.js && node stage8.test.js && node gateway.test.js && node stage9.test.js",
     "dev": "vite --host 0.0.0.0",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",

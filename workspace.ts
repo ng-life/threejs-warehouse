@@ -7,7 +7,7 @@ interface Store {
   current: string;
   list: Warehouse[];
 }
-const uid = () =>
+export const uid = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) =>
     x.toString(16).padStart(2, "0"),
   ).join("");

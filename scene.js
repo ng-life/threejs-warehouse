@@ -298,6 +298,8 @@ export function model(
     box(0, 0.04, 0, w * 2, 0.08, d * 2, steel);
     for (let j = 0.2; j < h; j += 0.2)
       box(0, j, d / 2, 0.05, 0.09, 0.01, 0x071c34);
+  } else if (o.beam) {
+    box(0,h/2,0,w,h,d,0xf48325);
   } else if (t === 2) {
     box(0, h / 2, 0, w, h, d, silver);
     for (let s of sides) box(0, h / 2, (d * s) / 2, w, h, 0.05, 0x93a6bf);

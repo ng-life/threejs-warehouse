@@ -6,6 +6,8 @@ export interface Bin {
   inventory?: { state: 1 | 2 | 3 | 4; name: string; sku: string; qty: number };
 }
 export interface Part {
+  bundle?: string;
+  beam?: boolean;
   y?: number;
   outline?: [number, number][];
   color?: string;
