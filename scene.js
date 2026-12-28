@@ -1,3 +1,5 @@
+import { equipment } from "./equipment";
+import { addAsset, assetStatus, pruneAssets } from "./assets";
 import { mountTags } from "./tags";
 import { zoneId } from "./zones";
 import { colors, status } from "./inventory";
@@ -102,7 +104,15 @@ export function model(
         id,
       );
   }
-  if (!t) {
+  if (o.asset) {
+    if (
+      !addAsset(g, o.asset, o, () =>
+        window.dispatchEvent(new Event("asset-ready")),
+      )
+    )
+      box(0, h / 2, 0, w, h, d, 0xb0bccc);
+  } else if (o.kind !== undefined) equipment(o, box);
+  else if (!t) {
     const X = axis(o, "w"),
       Y = axis(o, "h"),
       step = h - Y[r - 1];
@@ -299,7 +309,7 @@ export function model(
     for (let j = 0.2; j < h; j += 0.2)
       box(0, j, d / 2, 0.05, 0.09, 0.01, 0x071c34);
   } else if (o.beam) {
-    box(0,h/2,0,w,h,d,0xf48325);
+    box(0, h / 2, 0, w, h, d, 0xf48325);
   } else if (t === 2) {
     box(0, h / 2, 0, w, h, d, silver);
     for (let s of sides) box(0, h / 2, (d * s) / 2, w, h, 0.05, 0x93a6bf);
@@ -566,6 +576,9 @@ export function hit() {
     .intersectObject(root)
     .find((v) => v.object.material !== shade);
   if (!hit) return;
+  let owner = hit.object;
+  while (owner.parent && owner.parent !== root) owner = owner.parent;
+  if (owner.userData.o?.asset) return { parent: owner, userData: {} };
   if (hit.object.userData.labelIds)
     return {
       parent: hit.object.parent,
@@ -634,7 +647,7 @@ export function face(o) {
   controls.update();
   render();
 }
-const opaque = new T.MeshLambertMaterial();
+const opaque = new T.MeshStandardMaterial({ roughness: 0.68, metalness: 0.12 });
 export function batch(g) {
   const buckets = new Map();
   for (const m of [...g.children]) {
@@ -667,11 +680,20 @@ export function updateScene(
 ) {
   const next = new Map(),
     selected = new Set(group);
+  pruneAssets(objects);
   root.clear();
   for (const o of objects) {
     const active = selected.has(o),
       cells = o === current ? picks : [];
-    const key = JSON.stringify([o, active, cells, managing, heat, zoneId(o)]);
+    const key = JSON.stringify([
+      o,
+      active,
+      cells,
+      managing,
+      heat,
+      zoneId(o),
+      assetStatus(o.asset),
+    ]);
     let entry = cache.get(o.id);
     if (entry?.key === key) cache.delete(o.id);
     else

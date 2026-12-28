@@ -639,3 +639,76 @@ canvas.drawing {
 #rackLibrary h4 {
   overflow-wrap: anywhere;
 }
+.tools10,
+#equipment10 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0;
+}
+.tools10 button {
+  font-size: 12px;
+  padding: 6px 2px;
+}
+.devices10 summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #2356ac;
+  padding: 14px 0 0;
+}
+#equipment10 button {
+  background: #f7f9fc;
+  border: 1px solid #dfe5ee;
+  flex-direction: column;
+  padding: 6px;
+  gap: 4px;
+}
+#equipment10 img {
+  height: 56px;
+  max-width: 76px;
+}
+#walk10 {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: #e2edf9;
+}
+#walk10 .hud10,
+#walk10 .pad10 {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: #102441e6;
+  color: white;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.hud10 {
+  top: 18px;
+}
+.pad10 {
+  bottom: 18px;
+}
+#walk10 button {
+  color: #153054;
+  background: white;
+  touch-action: none;
+}
+#walk10 button:active {
+  background: #9ecbff;
+}
+@media (max-width: 620px) {
+  .hud10 small,
+  .pad10 span {
+    display: none;
+  }
+}

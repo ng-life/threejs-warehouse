@@ -34,6 +34,15 @@ export function readLayout(text: string): Part[] {
   const devices = new Set<string>();
   check(Array.isArray(list) && list.length <= 500);
   for (const o of list) {
+    check(o.kind === undefined || (o.t === 5 && int(o.kind, 0, 7)));
+    check(
+      o.asset === undefined ||
+        (o.t === 5 &&
+          o.kind === undefined &&
+          typeof o.asset === "string" &&
+          o.asset.length <= 819200 &&
+          /^[A-Za-z0-9+\/]+=*$/.test(o.asset)),
+    );
     check(o.bundle === undefined || (str(o.bundle) && o.bundle.length > 0));
     check(o.beam === undefined || (o.t === 2 && typeof o.beam === "boolean"));
     check(

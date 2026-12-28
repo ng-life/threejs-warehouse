@@ -1,3 +1,15 @@
+import { catalog } from "./equipment";
+import { prepare, assetStatus } from "./assets";
+import { walk } from "./walk";
+function label10(o) {
+  return o.asset
+    ? "导入模型"
+    : o.kind != null
+      ? catalog[o.kind][0]
+      : o.beam
+        ? "横梁"
+        : names[o.t];
+}
 import { units, rotate, arrange, magnet, envelope, cleanRack } from "./editor";
 import { reserved } from "./jobs";
 import { Radio } from "lucide";
@@ -146,6 +158,10 @@ function btn(key, img, title = "", cls = "", disabled = false) {
   );
 }
 function make(t, id, z = 0) {
+  if (t >= 13 && catalog[t - 13]) {
+    const [, w, h, d] = catalog[t - 13];
+    return { ...make(5, id, z), kind: t - 13, w, h, d };
+  }
   if (t === 12) return { ...make(2, id, z), beam: true, d: 0.12, h: 0.15 };
   const [w, h, d] = dims[t];
   return {
@@ -187,6 +203,39 @@ $("section").innerHTML = names
   )
   .join("");
 $("section").innerHTML += btn("templates", "grid-2x2", "模板库");
+$("#equipment10").innerHTML = catalog
+  .map(
+    ([name], i) =>
+      '<button draggable="true" data-key="add' +
+      (13 + i) +
+      '"><img draggable="false" src="' +
+      S.preview(make(13 + i, 0)) +
+      '">' +
+      name +
+      "</button>",
+  )
+  .join("");
+$("#model10").onchange = async (e) => {
+  const file = e.target.files[0],
+    source = active().id;
+  e.target.value = "";
+  if (!file) return;
+  if (file.size > 600 * 1024) return alert("模型上限 600 KiB，请精简后再导入");
+  try {
+    const src = await new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result.split(",")[1]);
+      r.onerror = reject;
+      r.readAsDataURL(file);
+    });
+    const [w, h, d] = await prepare(src);
+    if (source !== active().id || managing) return;
+    add({ ...make(5, 4), w, h, d, asset: src });
+  } catch (err) {
+    alert(err.message || "读取模型失败");
+  }
+};
+window.addEventListener("asset-ready", () => draw());
 const libraryKey = "warehouse.rackTemplates.v9";
 function templates() {
   return JSON.parse(localStorage.getItem(libraryKey) || "[]");
@@ -355,7 +404,7 @@ function draw() {
         '" ' +
         (collapsed.has(String(t)) ? "" : "open") +
         "><summary>" +
-        name +
+        (t === 5 ? "设备与设施" : name) +
         " · " +
         items.length +
         "</summary>" +
@@ -369,11 +418,7 @@ function draw() {
                 esc(o.name) +
                   "<small>" +
                   (o.bundle ? "组合 · " : "") +
-                  (o.beam
-                    ? "横梁"
-                    : o.t
-                      ? names[o.t]
-                      : o.cells.length + " 货位") +
+                  (o.t ? label10(o) : o.cells.length + " 货位") +
                   "</small>",
                 group.includes(o) ? "on" : "",
               ) +
@@ -423,7 +468,8 @@ function draw() {
       '"></label>';
     html +=
       '<div class="on" style="padding:10px;border-radius:6px;overflow-wrap:anywhere">' +
-      (o.beam ? "横梁" : names[o.t]) +
+      label10(o) +
+      (o.asset ? " · " + assetStatus(o.asset) : "") +
       "　" +
       esc(o.name) +
       "</div>" +
@@ -634,8 +680,11 @@ function insert(list, reframe = true, before = snapshot()) {
     });
     o.id = ++id;
     o.name =
-      (o.t >= 6 ? names[o.t] : "ABCDEFGHJKLM"[o.t]) +
-      String(id).padStart(2, "0");
+      (o.kind != null || o.asset
+        ? label10(o)
+        : o.t >= 6
+          ? names[o.t]
+          : "ABCDEFGHJKLM"[o.t]) + String(id).padStart(2, "0");
     o.locked = o.hidden = false;
   }
   objects.push(...list);
@@ -804,6 +853,8 @@ function action(k, multi = false) {
     if (align) fit();
     return;
   }
+  if (k === "walk10") return walk(current);
+  if (k === "import10") return $("#model10").click();
   if (k === "templates") return showLibrary();
   if (k === "storeRack") {
     const title = prompt("模板名称（仅保存货架结构和朝向）", o.name)?.trim();
@@ -1265,12 +1316,13 @@ $("section").ondragstart = (e) =>
     "component",
     e.target.closest("button").dataset.key.slice(3),
   );
+$("#equipment10").ondragstart = $("section").ondragstart;
 canvas.ondragover = (e) => e.preventDefault();
 canvas.ondrop = (e) => {
   if (managing) return;
   e.preventDefault();
   let t = e.dataTransfer.getData("component");
-  if (/^([0-5]|12)$/.test(t)) {
+  if (/^([0-5]|1[2-9]|20)$/.test(t)) {
     add(make(+t, 4), S.point(e));
   }
 };

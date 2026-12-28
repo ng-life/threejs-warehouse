@@ -57,7 +57,21 @@
     <input id="upload" type="file" accept=".json" hidden />
     <aside>
       <h3><i data-lucide="layers"></i>组件库</h3>
+      <div class="tools10">
+        <button data-key="walk10" class="primary">第一人称漫游</button
+        ><button
+          data-key="import10"
+          title="内嵌资源的 GLB / glTF，最大 600 KiB"
+        >
+          导入模型
+        </button>
+      </div>
+      <input hidden type="file" id="model10" accept=".glb,.gltf" />
       <section></section>
+      <details class="devices10">
+        <summary>设备与建筑 · 8</summary>
+        <div id="equipment10"></div>
+      </details>
       <h4>建筑与区域</h4>
       <div id="draft"></div>
       <h3><i data-lucide="list-tree"></i>场景列表</h3>
@@ -74,6 +88,19 @@
     </main>
     <aside id="right"></aside>
     <div id="exchange" style="display: contents"></div>
+    <dialog id="walk10">
+      <canvas></canvas>
+      <div class="hud10">
+        <strong>第一人称漫游</strong><small></small
+        ><button class="reset10">回到起点</button
+        ><button onclick="this.closest('dialog').close()">退出 Esc</button>
+      </div>
+      <div class="pad10">
+        <span>拖动观察 · WASD 移动 · Shift 加速</span
+        ><button data-move="KeyA">←</button><button data-move="KeyW">↑</button
+        ><button data-move="KeyS">↓</button><button data-move="KeyD">→</button>
+      </div>
+    </dialog>
     <dialog id="rackLibrary">
       <h3>货架模板库</h3>
       <div></div>
